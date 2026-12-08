@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fraktale live</title>
+<style>
+:root{--bg:#f6f7fb;--surface:#fff;--ink:#1b1f3b;--muted:#5a6078;--line:#d4d8ee;--accent:#5b3fd0;--on:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1226;--surface:#191d3a;--ink:#eceefb;--muted:#a3a9c9;--line:#2c3160;--accent:#9d8bff;--on:#0f1226;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1226;--surface:#191d3a;--ink:#eceefb;--muted:#a3a9c9;--line:#2c3160;--accent:#9d8bff;--on:#0f1226;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+h1{font:700 32px/1.15 Cambria,Georgia,"Times New Roman",serif;margin:0 0 4px}
+.sub{margin:0 0 16px;color:var(--muted)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+button,select,input,textarea{font:inherit;color:var(--ink)}
+.btn,.tab{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer;min-height:40px}
+.btn:hover,.tab:hover{border-color:var(--accent)}
+.tab[aria-selected="true"],.btn.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.panel{display:none;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.panel.on{display:grid}
+canvas{display:block;width:100%;height:auto;background:#0b0e24;border-radius:12px;touch-action:manipulation}
+.stat{margin:8px 0 0;color:var(--muted);min-height:1.5em}
+.ctl{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:14px}
+.ctl label{display:grid;gap:4px;font-weight:600}
+.ctl label span{font-weight:400;color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+select,input[type=number],input[type=text],textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%}
+textarea{font-family:ui-monospace,Consolas,monospace;min-height:84px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.hint{margin:0;color:var(--muted);font-size:14px}
+#jc{max-width:320px}
+.opt{display:flex;gap:10px;align-items:center;margin:0 0 16px;cursor:pointer;width:fit-content}
+.opt input{width:20px;height:20px;accent-color:var(--accent)}
+#pc{max-width:100%}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:14px;color:var(--muted);margin:0;white-space:pre-line}
+.errbar{display:none;margin:0 0 16px;padding:10px 14px;border-radius:10px;border:1px solid #d55e00;background:var(--surface);font-size:14px}
+@media (max-width:860px){.panel.on{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<h1>Fraktale live</h1>
+<p class="sub">Drei Demos zum Vortrag. Tab wählen, das Publikum mitmachen lassen.</p>
+<div id="errbar" class="errbar" role="alert"></div>
+<nav class="tabs" role="tablist">
+  <button class="tab" role="tab" data-t="chaos">Chaos-Spiel</button>
+  <button class="tab" role="tab" data-t="mandelbrot">Mandelbrot und Julia</button>
+  <button class="tab" role="tab" data-t="lsystem">L-System</button>
+  <button class="tab" role="tab" data-t="dimension">Dimension</button>
+</nav>
+
+<label class="opt"><input type="checkbox" id="cb"> Farbenblind-freundliche Farben</label>
+
+<section id="chaos" class="panel">
+  <div><canvas id="cc" width="720" height="640" aria-label="Chaos-Spiel"></canvas><p class="stat" id="cstat"></p></div>
+  <div class="ctl">
+    <div id="dicebox"><strong>Zahl vom Publikum</strong><div class="row" id="dice" style="margin-top:8px"></div><p class="hint">1–2 → A, 3–4 → B, 5–6 → C</p></div>
+    <div class="row"><button class="btn primary" id="rnd">Zufällig würfeln</button><button class="btn" data-add="10">+10</button><button class="btn" data-add="100">+100</button><button class="btn" data-add="10000">+10 000</button></div>
+    <label>Anzahl Ecken <select id="nc"><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+    <label>Schrittweite <span id="rv">½ des Weges</span><input type="range" id="rr" min="0.3" max="0.8" step="0.01" value="0.5"></label>
+    <button class="btn" id="creset">Neu starten</button>
+  </div>
+</section>
+
+<section id="mandelbrot" class="panel">
+  <div><canvas id="mc" width="640" height="480" aria-label="Mandelbrot-Menge"></canvas><p class="stat" id="mstat"></p></div>
+  <div class="ctl">
+    <p class="hint">Klick zoomt hinein, Umschalt + Klick heraus. Die Maus bestimmt c der Julia-Menge.</p>
+    <canvas id="jc" width="320" height="240" aria-label="Julia-Menge"></canvas>
+    <p class="stat" id="jstat" style="margin:0"></p>
+    <label>Iterationen <span id="iv"></span><input type="range" id="iters" min="30" max="1000" step="10" value="100"></label>
+    <div class="row"><button class="btn" id="zout">Zoom heraus</button><button class="btn" id="mreset">Zurücksetzen</button></div>
+    <div class="row"><button class="btn" data-go="-0.75,0.1,0.15">Seepferdchental</button><button class="btn" data-go="-0.743644,0.131826,0.002">Spirale</button><button class="btn" data-go="-1.7549,0,0.05">Mini-Mandelbrot</button></div>
+  </div>
+</section>
+
+<section id="lsystem" class="panel">
+  <div><canvas id="lc" width="720" height="640" aria-label="L-System"></canvas><p class="stat" id="lstat"></p></div>
+  <div class="ctl">
+    <label>Vorlage <select id="lp"><option value="koch">Koch-Kurve</option><option value="drache">Drachenkurve</option><option value="sierp">Sierpinski-Dreieck</option><option value="pflanze">Pflanze</option></select></label>
+    <label>Axiom <input type="text" id="lax" autocomplete="off"></label>
+    <label>Regeln <span>eine pro Zeile, z. B. F=F+F</span><textarea id="lru" spellcheck="false"></textarea></label>
+    <label>Winkel in Grad <input type="number" id="lang" min="1" max="179"></label>
+    <label>Iterationstiefe <span id="dv"></span><input type="range" id="ldep" min="0" max="10" step="1"></label>
+    <p class="hint">F und G zeichnen, + dreht links, − dreht rechts, [ und ] speichern und holen die Position.</p>
+  </div>
+</section>
+<section id="dimension" class="panel">
+  <div><canvas id="dc" width="512" height="512" aria-label="Box-Counting"></canvas><p class="stat" id="dstat"></p></div>
+  <div class="ctl">
+    <label>Objekt <select id="dobj"><option value="tri">Sierpinski-Dreieck</option><option value="carpet">Sierpinski-Teppich</option><option value="koch">Koch-Kurve</option><option value="line">Linie (Vergleich)</option><option value="sq">Quadrat (Vergleich)</option></select></label>
+    <label>Boxgröße <span id="dsv"></span><input type="range" id="dsl" min="0" max="6" step="1" value="0"></label>
+    <p class="hint">Nach rechts schieben: kleinere Boxen. Gezählt werden alle Boxen, die einen Teil des Objekts enthalten.</p>
+    <canvas id="pc" width="360" height="260" aria-label="Messpunkte"></canvas>
+    <p class="stat" id="dres" style="margin:0"></p>
+    <p class="mono" id="dtab"></p>
+    <div class="row"><button class="btn" id="dall">Alle Größen messen</button><button class="btn" id="dreset">Zurücksetzen</button></div>
+  </div>
+</section>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+const f=(x,d=3)=>x.toFixed(d).replace('-','−');
+addEventListener('error',e=>{const b=$('#errbar');if(b){b.style.display='block';b.textContent='Hinweis: '+(e.message||'Darstellungsfehler auf diesem Gerät.')}});
+
+/* Tabs */
+const tabs=[...document.querySelectorAll('.tab')];
+function show(t){
+  if(!['chaos','mandelbrot','lsystem','dimension'].includes(t))t='chaos';
+  tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id===t));
+}
+tabs.forEach(b=>b.onclick=()=>{
+  try{history.replaceState(null,'','#'+b.dataset.t)}catch(_){location.hash=b.dataset.t}
+  show(b.dataset.t);
+});
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+
+/* Chaos-Spiel */
+const cc=$('#cc'),cx=cc.getContext('2d'),CW=cc.width,CH=cc.height;
+const HUES_STD=['#ff6b8b','#4fd1c5','#ffc857','#8f9bff','#7be07b','#ff9f5a'];
+const HUES_CB=['#f0e442','#56b4e9','#cc79a7','#ffffff','#e69f00','#d55e00'];
+let HUES=HUES_STD;
+let n=3,r=.5,V=[],P=[0,0],count=0;
+function cReset(){
+  n=+$('#nc').value;r=+$('#rr').value;
+  $('#rv').textContent=Math.abs(r-.5)<.005?'½ des Weges':Math.round(r*100)+' % des Weges';
+  const R=CH*.44,m=[CW/2,CH/2+(n===3?R*.12:0)];
+  V=[...Array(n)].map((_,i)=>{const a=-Math.PI/2+2*Math.PI*i/n;return[m[0]+R*Math.cos(a),m[1]+R*Math.sin(a)]});
+  cx.fillStyle='#0b0e24';cx.fillRect(0,0,CW,CH);
+  cx.font='600 24px Segoe UI,system-ui,sans-serif';cx.textAlign='center';
+  V.forEach((v,i)=>{cx.fillStyle=HUES[i];cx.fillText('ABCDEF'[i],v[0]+(v[0]-m[0])*.09,v[1]+(v[1]-m[1])*.09+8)});
+  P=[m[0]+(Math.random()-.5)*60,m[1]+(Math.random()-.5)*60];count=0;
+  cx.fillStyle='#fff';cx.beginPath();cx.arc(P[0],P[1],5,0,7);cx.fill();
+  $('#dicebox').style.display=n===3?'':'none';
+  $('#cstat').textContent='Startpunkt gesetzt. Würfeln oder eine Zahl wählen.';
+}
+function step(c,quiet){
+  P=[P[0]+(V[c][0]-P[0])*r,P[1]+(V[c][1]-P[1])*r];count++;
+  cx.fillStyle=HUES[c];cx.beginPath();
+  if(count<=40)cx.arc(P[0],P[1],4,0,7);else cx.rect(P[0]-.8,P[1]-.8,1.6,1.6);
+  cx.fill();
+}
+function roll(d){
+  const c=n===3?Math.floor((d-1)/2):Math.floor(Math.random()*n);
+  step(c);$('#cstat').textContent=(n===3?'Gewürfelt: '+d+' → Ecke ':'Zufällig: Ecke ')+'ABCDEF'[c]+'. Punkte: '+count;
+}
+for(let d=1;d<=6;d++){const b=document.createElement('button');b.className='btn';b.textContent=d;b.onclick=()=>roll(d);$('#dice').append(b)}
+$('#rnd').onclick=()=>roll(1+Math.floor(Math.random()*6));
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{
+  const k=+b.dataset.add;for(let i=0;i<k;i++)step(Math.floor(Math.random()*n),true);
+  $('#cstat').textContent='Punkte: '+count.toLocaleString('de-DE');
+});
+$('#nc').onchange=$('#creset').onclick=cReset;$('#rr').oninput=cReset;
+
+/* Mandelbrot und Julia */
+const mc=$('#mc'),mx=mc.getContext('2d'),MW=mc.width,MH=mc.height;
+const jc=$('#jc'),jx=jc.getContext('2d'),JW=jc.width,JH=jc.height;
+const HOME={cx:-.5,cy:0,w:3.6};let view={...HOME},jcc=[-.745,.113];
+let cbOn=false;
+const VIR=[[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]];
+function col(d,i,s,it){
+  if(i>=it){d[s]=d[s+1]=d[s+2]=8;d[s+3]=255;return}
+  if(cbOn){let u=(i*.03)%2;u=u>1?2-u:u;const k=Math.min(3,Math.floor(u*4)),g=u*4-k,a=VIR[k],b=VIR[k+1];d[s]=a[0]+(b[0]-a[0])*g;d[s+1]=a[1]+(b[1]-a[1])*g;d[s+2]=a[2]+(b[2]-a[2])*g;d[s+3]=255;return}
+  const q=i*.04;d[s]=128+127*Math.cos(6.283*(q+.55));d[s+1]=128+127*Math.cos(6.283*(q+.75));d[s+2]=128+127*Math.cos(6.283*(q+.95));d[s+3]=255;
+}
+function smooth(i,zr,zi){return i+1-Math.log(Math.log(Math.sqrt(zr*zr+zi*zi)))/Math.LN2}
+function drawM(){
+  const it=+$('#iters').value;$('#iv').textContent=it;
+  const img=mx.createImageData(MW,MH),d=img.data,h=view.w*MH/MW;
+  for(let y=0;y<MH;y++){const ci=view.cy+(y/MH-.5)*h;
+    for(let x=0;x<MW;x++){const cr=view.cx+(x/MW-.5)*view.w,s=(y*MW+x)*4,q=(cr-.25)*(cr-.25)+ci*ci;
+      if(q*(q+cr-.25)<.25*ci*ci||(cr+1)*(cr+1)+ci*ci<.0625){col(d,it,s,it);continue}
+      let zr=0,zi=0,i=0;
+      while(i<it&&zr*zr+zi*zi<256){const t=zr*zr-zi*zi+cr;zi=2*zr*zi+ci;zr=t;i++}
+      col(d,i<it?smooth(i,zr,zi):i,s,it);
+    }}
+  mx.putImageData(img,0,0);
+  $('#mstat').textContent='Zoom ×'+Math.round(HOME.w/view.w).toLocaleString('de-DE');
+}
+function drawJ(){
+  const img=jx.createImageData(JW,JH),d=img.data,[cr,ci]=jcc;
+  for(let y=0;y<JH;y++)for(let x=0;x<JW;x++){
+    let zr=(x/JW-.5)*3.2,zi=(y/JH-.5)*2.4,i=0;
+    while(i<120&&zr*zr+zi*zi<256){const t=zr*zr-zi*zi+cr;zi=2*zr*zi+ci;zr=t;i++}
+    col(d,i<120?smooth(i,zr,zi):i,(y*JW+x)*4,120);
+  }
+  jx.putImageData(img,0,0);
+  $('#jstat').textContent='c = '+f(cr)+(ci<0?' − ':' + ')+f(Math.abs(ci))+' i';
+}
+const toC=e=>{const b=mc.getBoundingClientRect(),h=view.w*MH/MW;return[view.cx+((e.clientX-b.left)/b.width-.5)*view.w,view.cy+((e.clientY-b.top)/b.height-.5)*h]};
+let raf=0;
+mc.addEventListener('pointermove',e=>{jcc=toC(e);if(!raf)raf=requestAnimationFrame(()=>{raf=0;drawJ()})});
+function setZoom(){$('#iters').value=Math.min(1000,Math.round(100+30*Math.log2(HOME.w/view.w)));drawM()}
+mc.addEventListener('click',e=>{
+  const[c0,c1]=toC(e);view.cx=c0;view.cy=c1;view.w=e.shiftKey?Math.min(view.w*2,HOME.w*2):Math.max(view.w/2,1e-12);jcc=[c0,c1];setZoom();drawJ();
+});
+$('#zout').onclick=()=>{view.w=Math.min(view.w*2,HOME.w*2);setZoom()};
+$('#mreset').onclick=()=>{view={...HOME};$('#iters').value=100;drawM()};
+$('#iters').oninput=drawM;
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const[a,c,w]=b.dataset.go.split(',').map(Number);view={cx:a,cy:c,w};setZoom()});
+
+/* L-System */
+const lc=$('#lc'),lx=lc.getContext('2d'),LW=lc.width,LH=lc.height;
+const PRE={
+  koch:{ax:'F',ru:'F=F+F--F+F',ang:60,start:0,dep:4},
+  drache:{ax:'FX',ru:'X=X+YF+\nY=-FX-Y',ang:90,start:0,dep:10},
+  sierp:{ax:'F-G-G',ru:'F=F-G+F+G-F\nG=GG',ang:120,start:0,dep:5},
+  pflanze:{ax:'X',ru:'X=F+[[X]-X]-F[-FX]+X\nF=FF',ang:25,start:90,dep:5}
+};
+function lLoad(){const p=PRE[$('#lp').value];$('#lax').value=p.ax;$('#lru').value=p.ru;$('#lang').value=p.ang;$('#ldep').value=p.dep;lDraw()}
+function lDraw(){
+  const rules={};$('#lru').value.split('\n').forEach(l=>{const m=l.replace(/\s/g,'').match(/^(.)=(.*)$/);if(m)rules[m[1]]=m[2]});
+  const dep=+$('#ldep').value,ang=(+$('#lang').value||60)*Math.PI/180,st=(PRE[$('#lp').value].start)*Math.PI/180;
+  $('#dv').textContent=dep;
+  let s=$('#lax').value.replace(/\s/g,''),used=0,capped=false;
+  for(let i=0;i<dep;i++){const t=[...s].map(c=>rules[c]??c).join('');if(t.length>2e6){capped=true;break}s=t;used++}
+  let x=0,y=0,h=st,stack=[],seg=[],x0=0,x1=0,y0=0,y1=0;
+  for(const c of s){
+    if(c==='F'||c==='G'){const nx=x+Math.cos(h),ny=y-Math.sin(h);seg.push(x,y,nx,ny);x=nx;y=ny;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+    else if(c==='+')h+=ang;else if(c==='-'||c==='−')h-=ang;
+    else if(c==='[')stack.push([x,y,h]);else if(c===']'&&stack.length)[x,y,h]=stack.pop();
+  }
+  lx.fillStyle='#0b0e24';lx.fillRect(0,0,LW,LH);
+  const sc=Math.min((LW-60)/Math.max(x1-x0,1e-9),(LH-60)/Math.max(y1-y0,1e-9)),ox=(LW-(x1-x0)*sc)/2-x0*sc,oy=(LH-(y1-y0)*sc)/2-y0*sc;
+  lx.strokeStyle='#4fd1c5';lx.lineWidth=seg.length>60000?.7:1.4;lx.lineJoin='round';lx.beginPath();
+  for(let i=0;i<seg.length;i+=4){lx.moveTo(seg[i]*sc+ox,seg[i+1]*sc+oy);lx.lineTo(seg[i+2]*sc+ox,seg[i+3]*sc+oy)}
+  lx.stroke();
+  $('#lstat').textContent='Tiefe '+used+': '+s.length.toLocaleString('de-DE')+' Zeichen, '+(seg.length/4).toLocaleString('de-DE')+' Linien'+(capped?'. Weitere Tiefe zu groß, Anzeige begrenzt.':'');
+}
+$('#lp').onchange=lLoad;['#lax','#lru','#lang','#ldep'].forEach(q=>$(q).oninput=lDraw);
+
+/* Dimension (Box-Counting) */
+const dc=$('#dc'),dx=dc.getContext('2d'),pc=$('#pc'),px=pc.getContext('2d'),L3=Math.log(3);
+const DIMS={
+ tri:{S:512,sz:[128,64,32,16,8,4,2],d:L3/Math.log(2),mk(S,a){for(let n=0;n<S;n++)for(let k=0;k<=n;k++)if((n&k)===k)a[n*S+(S>>1)-(n>>1)+k]=1}},
+ carpet:{S:729,sz:[243,81,27,9,3],d:Math.log(8)/L3,mk(S,a){for(let y=0;y<S;y++)for(let x=0;x<S;x++){let u=x,v=y,ok=1;while(u>0||v>0){if(u%3===1&&v%3===1){ok=0;break}u=(u/3)|0;v=(v/3)|0}if(ok)a[y*S+x]=1}}},
+ koch:{S:729,sz:[243,81,27,9,3],d:Math.log(4)/L3,mk(S,a){
+  let pts=[[0,520],[S-1,520]];
+  for(let it=0;it<6;it++){const q=[];for(let i=0;i<pts.length-1;i++){const A=pts[i],B=pts[i+1],ux=(B[0]-A[0])/3,uy=(B[1]-A[1])/3,p1=[A[0]+ux,A[1]+uy],p2=[A[0]+2*ux,A[1]+2*uy],pk=[p1[0]+.5*ux+.8660254*uy,p1[1]-.8660254*ux+.5*uy];q.push(A,p1,pk,p2)}q.push(pts[pts.length-1]);pts=q}
+  const c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');g.strokeStyle='#fff';g.lineWidth=1.5;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();
+  const dd=g.getImageData(0,0,S,S).data;for(let i=0;i<S*S;i++)if(dd[i*4+3]>60)a[i]=1}},
+ line:{S:729,sz:[243,81,27,9,3],d:1,mk(S,a){for(let y=363;y<366;y++)for(let x=0;x<S;x++)a[y*S+x]=1}},
+ sq:{S:729,sz:[243,81,27,9,3],d:2,mk(S,a){a.fill(1)}}
+};
+let dk='tri',lit,litC,meas={};
+function dLoad(){const o=DIMS[dk],S=o.S;lit=new Uint8Array(S*S);o.mk(S,lit);dc.width=dc.height=S;
+ litC=document.createElement('canvas');litC.width=litC.height=S;const g=litC.getContext('2d'),im=g.createImageData(S,S);for(let i=0;i<S*S;i++)if(lit[i]){im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=im.data[i*4+3]=255}g.putImageData(im,0,0);
+ meas={};const sl=$('#dsl');sl.max=o.sz.length-1;sl.value=0;dStep()}
+function cnt(s){const S=DIMS[dk].S;let n=0;const occ=[];for(let by=0;by<S;by+=s)for(let bx=0;bx<S;bx+=s){let f=0;for(let y=by;y<by+s&&!f;y++)for(let x=bx;x<bx+s;x++)if(lit[y*S+x]){f=1;break}if(f){n++;occ.push(bx,by)}}return[n,occ]}
+const fd=x=>x.toFixed(2).replace('.',',');
+function dStep(){const o=DIMS[dk],S=o.S,s=o.sz[+$('#dsl').value],[n,occ]=cnt(s);meas[s]=n;
+ dx.fillStyle='#0b0e24';dx.fillRect(0,0,S,S);dx.fillStyle='rgba(45,212,191,.4)';for(let i=0;i<occ.length;i+=2)dx.fillRect(occ[i],occ[i+1],s,s);
+ if(s>=8){dx.strokeStyle='rgba(255,255,255,.2)';dx.lineWidth=1;dx.beginPath();for(let t=0;t<=S;t+=s){dx.moveTo(t+.5,0);dx.lineTo(t+.5,S);dx.moveTo(0,t+.5);dx.lineTo(S,t+.5)}dx.stroke()}
+ dx.drawImage(litC,0,0);
+ $('#dsv').textContent=s+' px';$('#dstat').textContent='Boxgröße '+s+' px: '+n+' von '+(S/s)*(S/s)+' Boxen belegt';dPlot()}
+function dPlot(){const o=DIMS[dk],S=o.S,W=pc.width,H=pc.height,l=46,b=40,t=14,r=14,xm=Math.log2(S/o.sz[o.sz.length-1]),ym=2*xm;
+ const X=v=>l+v/xm*(W-l-r),Y=v=>H-b-v/ym*(H-b-t);
+ px.fillStyle='#0b0e24';px.fillRect(0,0,W,H);px.strokeStyle='rgba(255,255,255,.35)';px.fillStyle='#a9b7d8';px.font='12px system-ui,sans-serif';px.lineWidth=1;px.textAlign='center';
+ px.beginPath();px.moveTo(l,t);px.lineTo(l,H-b);px.lineTo(W-r,H-b);px.stroke();
+ for(let i=0;i<=xm;i++)px.fillText(i,X(i),H-b+16);for(let i=0;i<=ym;i+=2){px.textAlign='right';px.fillText(i,l-6,Y(i)+4)}
+ px.textAlign='center';px.fillText('log₂ (Boxen pro Seite)',(l+W-r)/2,H-8);px.save();px.translate(12,(t+H-b)/2);px.rotate(-Math.PI/2);px.fillText('log₂ (belegte Boxen)',0,0);px.restore();
+ const P=Object.keys(meas).map(s=>[Math.log2(S/s),Math.log2(meas[s])]);
+ if(P.length>1){const mx=P.reduce((a,p)=>a+p[0],0)/P.length,my=P.reduce((a,p)=>a+p[1],0)/P.length,sl=P.reduce((a,p)=>a+(p[0]-mx)*(p[1]-my),0)/P.reduce((a,p)=>a+(p[0]-mx)**2,0),ic=my-sl*mx;
+  px.strokeStyle='#f5a623';px.lineWidth=2;px.beginPath();px.moveTo(X(0),Y(ic));px.lineTo(X(xm),Y(ic+sl*xm));px.stroke();
+  $('#dres').textContent='Steigung der Geraden = Dimension ≈ '+fd(sl)+' (Theorie: '+fd(o.d)+')'}
+ else $('#dres').textContent='Verschiebe den Regler, um weitere Boxgrößen zu messen.';
+ px.fillStyle='#2dd4bf';P.forEach(p=>{px.beginPath();px.arc(X(p[0]),Y(p[1]),5,0,7);px.fill()});
+ $('#dtab').textContent=Object.keys(meas).map(Number).sort((a,c)=>c-a).map(s=>'s = '+s+' px: N = '+meas[s]).join('\n')}
+$('#dobj').onchange=e=>{dk=e.target.value;dLoad()};$('#dsl').oninput=dStep;
+$('#dall').onclick=()=>{DIMS[dk].sz.forEach(s=>{meas[s]=cnt(s)[0]});dPlot()};$('#dreset').onclick=()=>{meas={};dStep()};
+
+/* Start */
+function applyCb(){cbOn=$('#cb').checked;HUES=cbOn?HUES_CB:HUES_STD;cReset();drawM();drawJ();try{localStorage.setItem('cb',cbOn?'1':'0')}catch(_){}}
+$('#cb').onchange=applyCb;
+try{if(localStorage.getItem('cb')==='1'){$('#cb').checked=true;cbOn=true;HUES=HUES_CB}}catch(_){}
+cReset();drawM();drawJ();lLoad();dLoad();show(location.hash.slice(1));
+</script>
+</body>
+</html>
